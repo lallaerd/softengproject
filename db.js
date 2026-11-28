@@ -42,3 +42,5 @@ export const deleteCard = async id => check(await supabase.from("flashcards").de
 export const loadDecks = async () => check(await supabase.from("decks").select("*").order("name"));
 export const saveDeck = async d => check(await supabase.from("decks").insert(d));
 export const deleteDeck = async id => check(await supabase.from("decks").delete().eq("deck_id", id));
+
+export const updateDeck = async (id, fields) => check(await supabase.from("decks").update(fields).eq("deck_id", id));

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Flashcard | Study Smarter</title>
+  <title>FlashFocus | Study Smarter</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%235b50e9' d='M13 2L4 14h6l-1 8 9-12h-6l1-8z'/></svg>">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="extra.css">
 </head>
 <body>
   <div id="authView" class="auth">
-    <section>
-      <h1>Flashcard</h1>
+    <div class="panel">
+      <h1><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg> FlashFocus</h1>
       <p>Sign in to open your cards from anywhere.</p>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email">
@@ -21,82 +21,93 @@
         <button id="signupBtn" type="button" class="ghost">Sign up</button>
       </div>
       <p id="authMsg" role="status"></p>
-    </section>
+    </div>
   </div>
 
   <div id="appView" class="app" hidden>
     <aside class="sidebar">
-      <h2>✦ Flashcard</h2>
-      <p id="userEmail"></p>
+      <h2><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg> FlashFocus</h2>
       <nav>
-        <a href="#create">Create Flashcard</a>
-        <a href="#library">My Flashcards</a>
-        <a href="#study">Study Mode</a>
-        <a href="#decks">Saved Decks</a>
+        <button id="navLibrary" class="nav active">All Flashcards</button>
+        <button id="navStudy" class="nav">Study Mode</button>
+        <button id="navDecks" class="nav">Saved Decks</button>
       </nav>
-      <h3>Tags</h3>
-      <div id="tagList" class="taglist"></div>
-      <button id="logoutBtn" type="button" class="ghost">Log out</button>
+      <h3>Decks</h3>
+      <div id="deckSide"></div>
+      <div class="user"><span id="userEmail"></span><button id="logoutBtn" class="nav">Log out</button></div>
     </aside>
 
-    <main class="main-content">
-      <section id="create">
-        <h2 id="formTitle">Create a Flashcard</h2>
-        <form id="flashcardForm">
-          <label for="question">Question</label>
-          <textarea id="question"></textarea>
-          <label for="answer">Answer</label>
-          <textarea id="answer"></textarea>
-          <label for="hint">Hint (optional)</label>
-          <input id="hint">
-          <label for="tags">Tags (comma separated)</label>
-          <input id="tags" placeholder="e.g. Biology, Cells">
-          <label for="priority">Priority</label>
-          <select id="priority">
-            <option>High</option><option selected>Medium</option><option>Low</option>
-          </select>
+    <main class="main">
+      <header class="topbar">
+        <input id="search" type="search" placeholder="Search questions, answers, hints and tags..." aria-label="Search flashcards">
+        <button id="newBtn" type="button">+ New card</button>
+      </header>
+
+      <div id="viewLibrary">
+        <div id="deckBanner" class="banner" hidden>
+          <strong>Editing deck</strong>
+          <input id="deckTitle" aria-label="Deck name" maxlength="80">
+          <button id="updateDeck" type="button">Save changes</button>
+          <button id="studyDeck" type="button">Study this deck</button>
+          <button id="closeDeck" type="button" class="ghost">Close deck</button>
+        </div>
+        <div class="bar"><div id="chips" class="chips"></div><span id="cardCount" class="meta"></span></div>
+        <details class="adv" open>
+          <summary>Boolean Search &amp; Filter Builder</summary>
+          <div id="builderRows"></div>
           <div class="row">
-            <button type="submit" id="saveBtn">+ Create Flashcard</button>
-            <button type="button" id="cancelEdit" class="ghost" hidden>Cancel edit</button>
+            <button id="addRow" type="button" class="ghost">+ Add Row</button>
+            <button id="clearRows" type="button" class="ghost">Clear</button>
+            <button id="runSearch" type="button">Search</button>
           </div>
-          <p id="formMessage" role="status"></p>
-        </form>
-      </section>
-
-      <section id="library">
-        <h2>My Flashcards</h2>
-        <label for="query">Filter by tags (AND, OR, NOT, parentheses)</label>
-        <input id="query" placeholder='e.g. biology AND NOT cells'>
-        <div class="row">
-          <select id="priorityFilter" aria-label="Priority">
-            <option value="All">All priorities</option>
-            <option>High</option><option>Medium</option><option>Low</option>
-          </select>
-          <label class="inline">Understanding
-            <input id="minU" type="number" min="0" max="100" value="0"> to
-            <input id="maxU" type="number" min="0" max="100" value="100">
-          </label>
-        </div>
+          <p class="meta">Search Query: <span id="queryText"></span></p>
+          <datalist id="tagOptions"></datalist>
+          <div class="row">
+            <select id="priorityFilter" aria-label="Priority">
+              <option value="All">All priorities</option><option>High</option><option>Medium</option><option>Low</option>
+            </select>
+            <label class="inline">Understanding
+              <input id="minU" type="number" min="0" max="100" value="0"> to
+              <input id="maxU" type="number" min="0" max="100" value="100"></label>
+          </div>
+          <div class="row">
+            <input id="deckName" placeholder="Deck name">
+            <button id="saveDeckBtn" type="button">Save as deck</button>
+          </div>
+        </details>
         <p id="queryMsg" role="status"></p>
-        <div class="row">
-          <input id="deckName" placeholder="Deck name">
-          <button id="saveDeckBtn" type="button">Save as deck</button>
-        </div>
-        <div id="flashcardList"></div>
-      </section>
+        <div id="flashcardList" class="grid"></div>
+      </div>
 
-      <section id="study">
+      <div id="viewStudy" hidden>
         <h2>Study Mode</h2>
-        <p>Studies the cards shown above. Low-understanding and high-priority cards come up more often.</p>
+        <p class="meta">Studies the cards in the current filter. Low-understanding and high-priority cards come up more often.</p>
         <div id="studyArea"></div>
-      </section>
+      </div>
 
-      <section id="decks">
+      <div id="viewDecks" hidden>
         <h2>Saved Decks</h2>
         <div id="deckList"></div>
-      </section>
+      </div>
     </main>
   </div>
+
+  <dialog id="cardDialog">
+    <form id="flashcardForm">
+      <h2 id="formTitle">Create a Flashcard</h2>
+      <label for="question">Question</label><textarea id="question" maxlength="500"></textarea><span class="meta" data-for="question"></span>
+      <label for="answer">Answer</label><textarea id="answer" maxlength="2000"></textarea><span class="meta" data-for="answer"></span>
+      <label for="hint">Hint (optional)</label><input id="hint" maxlength="300"><span class="meta" data-for="hint"></span>
+      <label for="tags">Tags (comma separated)</label><input id="tags" placeholder="Biology, Cells">
+      <label for="priority">Priority</label>
+      <select id="priority"><option>High</option><option selected>Medium</option><option>Low</option></select>
+      <div class="row">
+        <button type="submit" id="saveBtn">+ Create Flashcard</button>
+        <button type="button" id="cancelEdit" class="ghost">Cancel</button>
+      </div>
+      <p id="formMessage" role="status"></p>
+    </form>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>
