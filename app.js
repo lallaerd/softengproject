@@ -1,44 +1,114 @@
 import { supabase, loadCards, saveCard, setUnderstanding, deleteCard, loadDecks, saveDeck, deleteDeck, updateDeck, cleanTags } from "./db.js";
 
-const $ = id => document.getElementById(id);
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-const btn = (text, fn, cls) => { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; return b; };
-const say = (node, text, ok = true) => { node.textContent = text; node.className = ok ? "ok" : "error"; };
+// ---------- DOM helpers ----------
+const $ = id => document.getElementById(id);    // Function to get an element by its ID
 
+const el = (tag, text, cls) =>                 // Function to create a new HTML element with optional text content and class
+{ 
+  const e = document.createElement(tag);       // Create a new HTML element with the specified tag
+  if (text !== undefined)                      // If text is provided, set the text content of the element
+    e.textContent = text; 
+  if (cls)                                     // If a class is provided, set the class name of the element
+    e.className = cls; 
+  return e;                                    // Return the created element
+};
+
+// Function to create a button element with specified text, click handler, and optional class
+const btn = (text, fn, cls) => 
+{ 
+  const b = el("button", text, cls);           // Create a new button element with the specified text and class
+  b.type = "button"; b.onclick = fn;          // Set the button type to "button" and assign the click handler function
+  return b;                                 // Return the created button element           
+};
+
+// Function to display a message in a specified DOM node with optional styling for success or error
+const say = (node, text, ok = true) => 
+{ 
+  node.textContent = text;                  // Set the text content of the specified node to the provided message
+  node.className = ok ? "ok" : "error";   // Set the class name of the node to "ok" for success or "error" for failure
+};
+
+// ---------- State ----------
+// Global state variables to manage the application state
+// cards: array of flashcard objects, decks: array of deck objects, editingId: ID of the card being edited (null if none),
+// studyCard: the current card being studied, rows: array of filter rows, applied: array of applied filters,
+// openDeck: the currently opened deck (null if none)
 let cards = [], decks = [], editingId = null, studyCard = null;
 let rows = [newRow()], applied = [], openDeck = null;
 
-// ---------- Auth ----------
-async function credentials() {
-  const email = $("email").value.trim(), password = $("password").value;
-  if (!email || !password) { say($("authMsg"), "Enter both email and password.", false); return null; }
-  return { email, password };
-}
-$("loginBtn").onclick = async () => {
-  const c = await credentials(); if (!c) return;
-  const { error } = await supabase.auth.signInWithPassword(c);
-  if (error) say($("authMsg"), error.message, false);
-};
-$("signupBtn").onclick = async () => {
-  const c = await credentials(); if (!c) return;
-  const { data, error } = await supabase.auth.signUp(c);
-  if (error) say($("authMsg"), error.message, false);
-  else if (!data.session) say($("authMsg"), "Check your inbox to confirm your email, then log in.");
-};
-$("logoutBtn").onclick = () => supabase.auth.signOut();
+// ---------- AUTHENTICATION ----------
 
-supabase.auth.onAuthStateChange((_e, session) => {
-  $("authView").hidden = !!session;
-  $("appView").hidden = !session;
-  if (session) { $("userEmail").textContent = session.user.email; refresh(); }
-  else { cards = []; decks = []; }
+// Function to get user credentials from the login/signup form
+async function credentials() 
+{
+  
+  const email = $("email").value.trim();    // Get the email value from the input field and trim whitespace
+  const password = $("password").value;     // Get the password value from the input field (no trimming for passwords)
+
+  if (!email || !password) 
+  { 
+    say($("authMsg"), "Enter both email and password.", false); // If either email or password is missing, display an error message
+    return null;    // and return null
+  }
+  return { email, password };   // Return an object containing the email and password if both are provided
+}
+
+// Event handler for the login button click event
+$("loginBtn").onclick = async () => 
+{
+  const c = await credentials();  // Get the user credentials from the form
+  if (!c)                         // If credentials are missing, return early
+    return;
+  const { error } = await supabase.auth.signInWithPassword(c);    // Attempt to sign in the user with the provided credentials
+  if (error)                                                     // If there is an error during sign-in, 
+    say($("authMsg"), error.message, false);                // Display the error message in the authMsg 
+};
+
+// Event handler for the signup button click event
+$("signupBtn").onclick = async () => 
+{
+  const c = await credentials();  // Get the user credentials from the form
+  if (!c)                         // If credentials are missing, return early
+    return;
+  const { data, error } = await supabase.auth.signUp(c);  // Attempt to sign up the user with the provided credentials
+  if (error)                                              // If there is an error during sign-up
+    say($("authMsg"), error.message, false);              // Display the error message in the authMsg
+  else if (!data.session)                               // If the sign-up is successful but the session is not yet established (user needs to confirm email)
+    say($("authMsg"), "Check your inbox to confirm your email, then log in.");   // Display a message prompting the user to confirm their email
+};
+
+// Event handler for the logout button click event
+$("logoutBtn").onclick = () => supabase.auth.signOut();   // Call the signOut method from Supabase to log the user out when the logout button is clicked
+
+// Event listener for authentication state changes
+supabase.auth.onAuthStateChange((_e, session) => 
+{
+  $("authView").hidden = !!session;   // Show or hide the authentication view based on whether a session exists
+  $("appView").hidden = !session;     // Show or hide the main application view based on whether a session exists
+  if (session)                        // If a session exists (user is logged in), display the user's email and refresh the application state
+  { 
+    $("userEmail").textContent = session.user.email; refresh();       // Call the refresh function to load cards and decks for the logged-in user
+  }
+  else 
+    { cards = []; decks = []; }   // If no session exists (user is logged out), clear the cards and decks arrays to reset the application state
 });
 
-async function refresh() {
-  try { [cards, decks] = await Promise.all([loadCards(), loadDecks()]); }
-  catch (e) { say($("queryMsg"), e.message, false); }
-  if (openDeck) openDeck = decks.find(x => x.deck_id === openDeck.deck_id) || null;
-  renderAll();
+// Function to refresh the application state by loading cards and decks from the database
+async function refresh() 
+{
+  try // Attempt to load cards and decks from the database
+  {
+     [cards, decks] = await Promise.all([loadCards(), loadDecks()]); // Load cards and decks concurrently from the database using Promise.all for efficiency
+  }
+  catch (e) // If an error occurs during the loading process, display the error message in the queryMsg element with an error style
+  { 
+    say($("queryMsg"), e.message, false); // Display the error message in queryMsg 
+
+  if (openDeck)       // If a deck is currently open, attempt to find it in the newly loaded decks array
+    openDeck = decks.find(x => x.deck_id === openDeck.deck_id) || null; // If the deck is not found (it may have been deleted), set openDeck to null
+  
+    renderAll();  // Call the renderAll function to update the UI with the newly loaded cards and decks
+  }
 }
 
 // ---------- Filtering ----------

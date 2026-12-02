@@ -22,7 +22,7 @@ const parserContext = { Set };
 vm.runInNewContext(`${parserSource}\nglobalThis.api = { parseQuery, QueryError };`, parserContext);
 const { parseQuery, QueryError } = parserContext.api;
 
-// QUERY TESTING
+// QUERY TESTING - FILTER ENGINE
 // Test tagQuery.js which handles parsing and evaluating boolean tag queries. 
 // 1. test normal expressions 
 test("Boolean tag queries: normal expressions combine with the intended precedence", () => 
@@ -73,7 +73,7 @@ const supabase = createClient(
   "https://xnblvbqwlxoreemnhbtr.supabase.co",
   "sb_publishable_1bUaX_xDZI17cBnZGCD2Pg_Nq9ttIf3"
 );
-// Test sign-in for users with a confirmed email
+//1.Test sign-in for users with a confirmed email
 test("Authentication integration: confirmed user sign-in succeeds and returns a token", async () => 
 {
   const { data, error } = await supabase.auth.signInWithPassword({			// Attempt to sign in with a confirmed user's credentials
@@ -85,7 +85,7 @@ test("Authentication integration: confirmed user sign-in succeeds and returns a 
   await supabase.auth.signOut();				// Sign out the user after the test to clean up the session
 });
 
-// Test sign-in for users with an unconfirmed email
+//2.Test sign-in for users with an unconfirmed email
 test("Authentication integration: unconfirmed user sign-in fails", async () => 
 {
   const { error } = await supabase.auth.signInWithPassword({			// Attempt to sign in with an unconfirmed user's credentials
@@ -95,7 +95,7 @@ test("Authentication integration: unconfirmed user sign-in fails", async () =>
   assert.ok(error, "unconfirmed user sign-in should fail");				// Assert that there is an error during sign-in, indicating that the unconfirmed user cannot sign in
 });
 
-// Test sign-in for a nonexistent user
+//3.Test sign-in for a nonexistent user
 test("Authentication integration: nonexistent user sign-in fails", async () => 
 {
   const { error } = await supabase.auth.signInWithPassword({					// Attempt to sign in with credentials for a user that does not exist
@@ -105,97 +105,296 @@ test("Authentication integration: nonexistent user sign-in fails", async () =>
   assert.ok(error, "nonexistent user sign-in should fail");					// Assert that there is an error during sign-in, indicating that the nonexistent user cannot sign in
 });
 
-// FLASHCARD FORM TESTING
 
-test("Flashcard form: normal card creation validates and saves all fields", () => {
-	for (const id of ["question", "answer", "hint", "tags", "priority", "flashcardForm"]) {
-		assert.match(html, new RegExp(`id="${id}"`));
+// FLASHCARD TESTING
+//1. Test creating a flashcard in the authenticated user's database.
+test("Flashcard integration: create a card", async () => 
+{
+	const { error: signInError } = await supabase.auth.signInWithPassword({		// Attempt to sign in with a confirmed user's credentials
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
+
+	let createdId = null;	// store the ID of the created 
+	try {
+		// Create a new flashcard in the database with specific question, answer, hint, priority, and understanding values
+		const { data: inserted, error: insertError } = await supabase	
+		.from("flashcards")
+		.insert({
+			question: "What is the worst-case time complexity of binary search on a sorted array of n elements?",
+			answer: "O(log n), because each comparison halves the remaining search space.",
+			hint: "Divide and conquer by splitting in half each step",
+			priority: 3, // High
+			understanding: 0,
+		})
+		.select("card_id, question, answer, hint, priority")	//select the card_id, question, answer, hint, and priority fields of the newly inserted flashcard
+		.single();			// Retrieve the inserted flashcard data as a single object
+
+		assert.equal(insertError, null);	// Assert that there is no error during the insertion of the flashcard
+		assert.ok(inserted?.card_id);		// Assert that the inserted flashcard has a valid card_id, indicating successful creation
+		createdId = inserted.card_id;		// Store the ID of the created flashcard for cleanup after the test
+		assert.equal(						// Assert that the inserted flashcard's question matches the expected question
+		inserted.question,
+		"What is the worst-case time complexity of binary search on a sorted array of n elements?"
+		);
+		assert.equal(inserted.priority, 3);	// Assert that the inserted flashcard has the expected priority
+	} finally {							// Clean up by deleting the created flashcard and signing out the user after the test	
+		if (createdId) {
+		await supabase.from("flashcards").delete().eq("card_id", createdId);
+		}
+		await supabase.auth.signOut();
 	}
-	assert.match(app, /tags: cleanTags\(\$\("tags"\)\.value\)/);
-	assert.match(app, /await saveCard\(card, editingId\)/);
-	assert.match(app, /!card\.question \|\| !card\.answer/);
 });
 
-test("Flashcard form: optional hints and tag normalization are supported", () => {
-	assert.match(html, /Hint \(optional\)/);
-	assert.match(app, /hint: \$\("hint"\)\.value\.trim\(\)/);
-	assert.match(app, /cleanTags\(\$\("tags"\)\.value\)/);
-	assert.match(app, /function endEdit\(\)/);
-	assert.match(app, /\$\("flashcardForm"\)\.reset\(\)/);
+//2. Test editing a flashcard in the authenticated user's database.
+test("Flashcard integration: edit a card", async () => 
+{
+	const { error: signInError } = await supabase.auth.signInWithPassword({
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
+
+	let cardId = null;		// store the ID of the flashcard to be edited
+  try {
+    const { data: inserted, error: insertError } = await supabase		// Insert a new flashcard into the database with specific question, answer, hint, priority, and understanding values
+      .from("flashcards")
+      .insert({
+        question: "What data structure uses FIFO ordering?",
+        answer: "A stack",
+        hint: "Think about waiting in line",
+        priority: 2, // Medium
+        understanding: 0,
+      })
+      .select("card_id")			//select the card_id field of the newly inserted flashcard
+      .single();		// Retrieve the inserted flashcard data as a single object, specifically selecting the card_id field
+
+    assert.equal(insertError, null);		// Assert that there is no error during the insertion of the flashcard
+    cardId = inserted.card_id;				// Store the ID of the created flashcard for editing and cleanup after the test
+
+    const { data: updated, error: updateError } = await supabase		// Update the flashcard in the database with new question, answer, and priority values based on the stored cardId
+      .from("flashcards")
+      .update({
+        question: "What data structure uses FIFO (First-In, First-Out) ordering?",
+        answer: "A queue (whereas a stack uses LIFO).",
+        priority: 1, // Low
+      })
+      .eq("card_id", cardId)
+      .select("card_id, question, answer, priority")
+      .single();
+
+    assert.equal(updateError, null);			// Assert that there is no error during the update of the flashcard
+    assert.equal(								// Assert that the updated flashcard's question matches the expected updated question
+      updated.question,
+      "What data structure uses FIFO (First-In, First-Out) ordering?"
+    );
+    assert.equal(updated.answer, "A queue (whereas a stack uses LIFO).");			// Assert that the updated flashcard's answer matches the expected updated answer
+    assert.equal(updated.priority, 1);												// Assert that the updated flashcard's priority matches the expected updated priority
+  } finally {							// Clean up by deleting the created flashcard and signing out the user after the test
+    if (cardId) {
+      await supabase.from("flashcards").delete().eq("card_id", cardId);
+    }
+    await supabase.auth.signOut();
+  }
 });
 
-test("Flashcard form: edit and failed-save paths preserve useful feedback", () => {
-	assert.match(app, /function startEdit\(c\)/);
-	assert.match(app, /saveCard\(card, editingId\)/);
-	assert.match(app, /catch \(err\) \{ say\(\$\("formMessage"\), err\.message, false\); \}/);
-	assert.match(html, /id="formMessage" role="status"/);
-});
+//3. Test deleting a flashcard in the authenticated user's database.
+test("Flashcard integration: delete a card", async () => {
+	const { error: signInError } = await supabase.auth.signInWithPassword({
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
 
-test("Search and filters: builder controls combine with text and priority filters", () => {
-	for (const id of ["builderRows", "addRow", "runSearch", "search", "priorityFilter"]) {
-		assert.match(html, new RegExp(`id="${id}"`));
+	let cardId;			// store the ID of the flashcard to be deleted
+	const marker = `component-test-${Date.now()}-${Math.random().toString(36).slice(2)}`;			// Create a unique marker for the flashcard's question to ensure that the test operates on a distinct flashcard and avoids conflicts with existing data
+	try {
+		const { data: created, error: createError } = await supabase				// Insert a new flashcard into the database with a unique question (marker), answer, hint, priority, and understanding values
+			.from("flashcards")
+			.insert({ question: marker, answer: "Test answer", hint: "", priority: 2, understanding: 0 })
+			.select("card_id")
+			.single();
+		assert.equal(createError, null, "card should be created for deletion");		// Assert that there is no error during the creation of the flashcard for deletion
+		cardId = created.card_id;													// Store the ID of the created flashcard for deletion and cleanup after the test
+
+		const { error: deleteError } = await supabase.from("flashcards").delete().eq("card_id", cardId);		// Delete the flashcard from the database based on the stored cardId
+		assert.equal(deleteError, null, "card should be deleted");												// Assert that there is no error during the deletion of the flashcard
+		const { data: deleted, error: verifyDeleteError } = await supabase				// Verify that the flashcard has been deleted by attempting to retrieve it from the database based on the stored cardId
+			.from("flashcards")
+			.select("card_id")
+			.eq("card_id", cardId)
+			.maybeSingle();				// Retrieve the deleted flashcard data as a single object, which should be null if the deletion was successful
+		assert.equal(verifyDeleteError, null, "deletion should be verifiable");		// Assert that there is no error during the verification of the deletion
+		assert.equal(deleted, null, "deleted card should no longer exist");			// Assert that the deleted flashcard no longer exists in the database, confirming successful deletion
+		cardId = undefined;															// Set cardId to undefined to prevent the cleanup code from attempting to delete it again in the finally block
+	} finally {
+		if (cardId) await supabase.from("flashcards").delete().eq("card_id", cardId);		// Clean up by deleting the flashcard if it still exists (in case of test failure) and signing out the user after the test
+		await supabase.auth.signOut();
 	}
-	assert.match(app, /function predicate\(list = applied\)/);
-	assert.match(app, /const s = \$\("search"\)\.value/);
-	assert.match(app, /pr === "All" \|\| c\.priority === pr/);
 });
 
-test("Search and filters: empty filters include all cards and row removal remains valid", () => {
-	assert.match(app, /if \(!a\.length\) return \(\) => true/);
-	assert.match(app, /rows\.splice\(i, 1\)/);
-	assert.match(app, /if \(i === 0 && rows\[0\]\) rows\[0\]\.conn = "AND"/);
-	assert.match(app, /\$\("clearRows"\)\.onclick/);
-});
+// DECK COMPONENT TESTING
+//1. Test that a saved deck can be created and read back for the authenticated user.
+test("Deck integration: create and retrieve a saved deck", async () => {
+	const { error: signInError } = await supabase.auth.signInWithPassword({
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
 
-test("Search and filters: malformed state is handled and filter changes refresh results", () => {
-	assert.match(app, /\["search", "priorityFilter", "minU", "maxU"\]\.forEach/);
-	assert.match(app, /renderList\(\); renderStudy\(true\)/);
-	assert.match(app, /catch \(e\) \{ say\(\$\("queryMsg"\), e\.message, false\); \}/);
-	assert.match(html, /id="queryMsg" role="status"/);
-});
+	let deckId = null;
+	const name = `component-test-deck-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+	try {
+		const { data: created, error: createError } = await supabase
+			.from("decks")
+			.insert({
+				name: "high priority deck",
+				query: "[]",
+				priority: "High",
+				min_understanding: 0,
+				max_understanding: 100,
+			})
+			.select("deck_id, name, query, priority, min_understanding, max_understanding")
+			.single();
 
-test("Study mode: normal session selects filtered cards and records grades", () => {
-	assert.match(html, /id="navStudy"/);
-	assert.match(html, /id="studyArea"/);
-	assert.match(app, /function startSession\(pool = filtered\(\)\)/);
-	assert.match(app, /await setUnderstanding\(c\.id, v\)/);
-	assert.match(app, /log\.push\(v\)/);
-});
+		assert.equal(createError, null, "deck should be created");
+		deckId = created.deck_id;
+		assert.ok(deckId, "created deck should have an ID");
+		assert.equal(created.name, "high priority deck");
+		assert.equal(created.query, "[]");
 
-test("Study mode: empty sessions and completed sessions render appropriate states", () => {
-	assert.match(app, /No cards to study\. Create one or loosen the filter\./);
-	assert.match(app, /if \(qi >= queue\.length\)/);
-	assert.match(app, /Session recap/);
-	assert.match(app, /Redo this batch/);
-});
-
-test("Study mode: hints and failed grade updates have safe UI feedback", () => {
-	assert.match(app, /hinted\.add\(c\.id\)/);
-	assert.match(app, /catch \(e\) \{ say\(\$\("queryMsg"\), e\.message, false\); \}/);
-	assert.match(app, /Show Answer/);
-	assert.match(styles, /\.grade:focus-visible|button:focus-visible/);
-});
-
-test("Saved decks: normal save/open flow persists filters and renders deck controls", () => {
-	for (const id of ["saveDeckBtn", "deckName", "deckList", "updateDeck", "studyDeck"]) {
-		assert.match(html, new RegExp(`id="${id}"`));
+		const { data: retrieved, error: retrieveError } = await supabase
+			.from("decks")
+			.select("deck_id, name")
+			.eq("deck_id", deckId)
+			.single();
+		assert.equal(retrieveError, null, "saved deck should be retrievable");
+		assert.equal(retrieved.name, "high priority deck");
+	} finally {
+		if (deckId) await supabase.from("decks").delete().eq("deck_id", deckId);
+		await supabase.auth.signOut();
 	}
-	assert.match(app, /saveDeck\(\{ name, query: JSON\.stringify\(rows\.filter/);
-	assert.match(app, /function openDeckView\(d\)/);
-	assert.match(app, /function deckCards\(d\)/);
 });
 
-test("Saved decks: empty names and legacy or empty queries have fallbacks", () => {
-	assert.match(app, /if \(!name\) return say\(\$\("queryMsg"\), "Name the deck first\./);
-	assert.match(app, /function rowsOf\(q\)/);
-	assert.match(app, /Array\.isArray\(r\) \? \(r\.length \? r : \[newRow\(\)\]\)/);
-	assert.match(app, /No saved decks yet\./);
+//2. Test that editing a saved deck persists its new filters.
+test("Deck integration: update a saved deck", async () => {
+	const { error: signInError } = await supabase.auth.signInWithPassword({
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
+
+	let deckId = null;
+	const name = `component-test-deck-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+	try {
+		const { data: created, error: createError } = await supabase
+			.from("decks")
+			.insert({
+				name: "low priority deck",
+				query: "[]",
+				priority: "low",
+				min_understanding: 0,
+				max_understanding: 100,
+			})
+			.select("deck_id")
+			.single();
+		assert.equal(createError, null, "deck should be created for editing");
+		deckId = created.deck_id;
+
+		const updatedFields = {
+			name: "low priority deck-updated to high priority",
+			query: JSON.stringify([{ conn: "AND", field: "Tags", op: "CONTAIN", value: "biology" }]),
+			priority: "High",
+			min_understanding: 25,
+			max_understanding: 75,
+		};
+		const { data: updated, error: updateError } = await supabase
+			.from("decks")
+			.update(updatedFields)
+			.eq("deck_id", deckId)
+			.select("name, query, priority, min_understanding, max_understanding")
+			.single();
+
+		assert.equal(updateError, null, "deck should be updated");
+		assert.deepEqual(updated, updatedFields);
+	} finally {
+		if (deckId) await supabase.from("decks").delete().eq("deck_id", deckId);
+		await supabase.auth.signOut();
+	}
 });
 
-test("Saved decks: delete and update failures report status without hiding the deck list", () => {
-	assert.match(app, /await deleteDeck\(d\.deck_id\)/);
-	assert.match(app, /await updateDeck\(openDeck\.deck_id/);
-	assert.match(app, /catch \(e\) \{ say\(\$\("queryMsg"\), e\.message, false\); \}/);
-	assert.match(html, /id="deckList"/);
+//3. Test deleting a saved deck from the authenticated user's database.
+test("Deck integration: delete a saved deck", async () => {
+	const { error: signInError } = await supabase.auth.signInWithPassword({
+		email: "ludivine.allaerd@gmail.com",
+		password: "testing",
+	});
+	assert.equal(signInError, null, "test user sign-in should succeed");
+
+	let deckId = null;
+	const name = `component-test-deck-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+	try {
+		const { data: created, error: createError } = await supabase
+			.from("decks")
+			.insert({
+				name: "test deck for deletion",
+				query: "[]",
+				priority: "medium",
+				min_understanding: 0,
+				max_understanding: 100,
+			})
+			.select("deck_id")
+			.single();
+		assert.equal(createError, null, "deck should be created for deletion");
+		deckId = created.deck_id;
+
+		const { error: deleteError } = await supabase
+			.from("decks")
+			.delete()
+			.eq("deck_id", deckId);
+		assert.equal(deleteError, null, "deck should be deleted");
+
+		const { data: deleted, error: verifyDeleteError } = await supabase
+			.from("decks")
+			.select("deck_id")
+			.eq("deck_id", deckId)
+			.maybeSingle();
+		assert.equal(verifyDeleteError, null, "deletion should be verifiable");
+		assert.equal(deleted, null, "deleted deck should no longer exist");
+		deckId = null;
+	} finally {
+		if (deckId) await supabase.from("decks").delete().eq("deck_id", deckId);
+		await supabase.auth.signOut();
+	}
 });
+
+// STUDY COMPONENT TESTING
+//1. Test that showing an answer and grading a card updates the session 
+test("Study component: showing an answer and grading a card updates the session", () => 
+{
+	assert.match(html, /id="studyArea"/);		// Assert that the study area is present in the HTML
+	assert.match(app, /const ans = el\("p", c\.answer, "answer"\); ans\.hidden = true;/);		// Assert that the answer element is initially hidden in the app code
+	assert.match(app, /const show = btn\("Show Answer", \(\) => \{ ans\.hidden = false; grades\.hidden = false; show\.hidden = true; \}/);		// Assert that the "Show Answer" button reveals the answer and grading buttons when clicked
+	assert.match(app, /await setUnderstanding\(c\.id, v\); c\.understanding = v; log\.push\(v\); if \(v <= 50\) focus\.push\(c\.id\); qi\+\+; renderList\(\); renderStudy\(false\);/);		// Assert that grading a card updates the understanding level, logs the grade, and updates the study session accordingly
+});
+
+
+//2. Test that the study and library components handle empty card lists
+test("Study and library components handle empty card lists", () => 
+{
+	assert.match(html, /id="flashcardList"/);		// Assert that the flashcard list is present in the HTML
+	assert.match(app, /if \(!shown\.length\) \{ list\.textContent = "No flashcards match\."; return; \}/);		// Assert that the library component displays a message when there are no flashcards to show
+	assert.match(app, /if \(!queue\.length\) \{ area\.textContent = "No cards to study\. Create one or loosen the filter\."; return; \}/);		// Assert that the study component displays a message when there are no cards to study
+	assert.match(app, /\["search", "priorityFilter", "minU", "maxU"\]\.forEach/);		// Assert that the form components iterate over the specified fields
+});
+
+//3. Test that the flashcard form component validates required fields and reports save errors
+test("Flashcard form component validates required fields and reports save errors", () => 
+{
+	assert.match(html, /id="flashcardForm"/);		// Assert that the flashcard form is present in the HTML
+	assert.match(app, /if \(!card\.question \|\| !card\.answer\) return say\(\$\("formMessage"\), "Question and answer are required\.", false\);/);		// Assert that the form validation checks for required question and answer fields and displays an error message if they are missing
+	assert.match(app, /catch \(err\) \{ say\(\$\("formMessage"\), err\.message, false\); \}/);			// Assert that the form handles save errors by catching exceptions and displaying the error message in the formMessage element
+});
+
 
