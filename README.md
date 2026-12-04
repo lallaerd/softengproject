@@ -88,7 +88,7 @@ Live integration tests require access to the configured Supabase service and any
 - Internet access is required.
 - The application depends on Supabase availability.
 - Offline study mode is not supported.
-- Manual cross-account isolation testing was not completed.
+
 
 ## Final Code Release
 
