@@ -96,3 +96,31 @@ Repository:
 https://github.com/lallaerd/softengproject
 
 Final branch: Prototype
+
+
+## Required Testing Dependency
+
+Install the Supabase JavaScript package before running tests:
+
+```bash
+npm install @supabase/supabase-js
+```
+
+For Windows PowerShell, if npm is blocked:
+
+```powershell
+npm.cmd install @supabase/supabase-js
+```
+
+Run the component tests:
+
+```bash
+node --test componenttesting.test.js
+```
+
+Final verification results:
+- Total tests: 15
+- Passed: 15
+- Failed: 0
+- Pass rate: 100%
+
