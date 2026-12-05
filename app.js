@@ -94,26 +94,23 @@ supabase.auth.onAuthStateChange((_e, session) =>
 });
 
 // Function to refresh the application state by loading cards and decks from the database
+async function refresh() 
+{
+  try // Attempt to load cards and decks from the database
+  {
+     [cards, decks] = await Promise.all([loadCards(), loadDecks()]); // Load cards and decks concurrently from the database using Promise.all for efficiency
+  }
+  catch (e) // If an error occurs during the loading process, display the error message in the queryMsg element with an error style
+  { 
+    say($("queryMsg"), e.message, false); // Display the error message in queryMsg 
 
-async function refresh() {
-  try {
-    [cards, decks] = await Promise.all([
-      loadCards(),
-      loadDecks()
-    ]);
-
-    if (openDeck) {
-      openDeck = decks.find(
-        x => x.deck_id === openDeck.deck_id
-      ) || null;
-    }
-
-    renderAll();
-
-  } catch (e) {
-    say($("queryMsg"), e.message, false);
+  if (openDeck)       // If a deck is currently open, attempt to find it in the newly loaded decks array
+    openDeck = decks.find(x => x.deck_id === openDeck.deck_id) || null; // If the deck is not found (it may have been deleted), set openDeck to null
+  
+    renderAll();  // Call the renderAll function to update the UI with the newly loaded cards and decks
   }
 }
+
 // ---------- Filtering ----------
 function filtered() {
   const pred = predicate();
